@@ -308,6 +308,7 @@ local restore_snapshot = Promise.async(function(snapshot, current, cwd, backgrou
         before_switch(true)
       end
       selected.input_content = current.input_content
+      selected.context_data = current.context_data
       tabs.remove(current)
       tabs.activate(selected)
     end)
