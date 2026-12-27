@@ -201,19 +201,16 @@ local function capture_file(path)
 end
 
 ---@param selection OpencodeContextSelection
----@return table
-local function capture_selection(selection)
-  local lang = util.get_markdown_language(selection.file and selection.file.name or '')
-
-  return {
-    text = vim.json.encode({
-      context_type = 'selection',
-      file = selection.file,
-      content = string.format('`````%s\n%s\n`````', lang, selection.content),
-      lines = selection.lines,
-    }),
-    source = { kind = 'selection', file_name = selection.file and selection.file.name, range = selection.lines },
-  }
+---@param content string
+---@return string
+local function format_selection(selection, content)
+  local lines = selection.lines:gsub(',%s*', '-')
+  local code = content:gsub('\n+$', '')
+  return ('**`%s`** lines %s\n\n%s'):format(
+    selection.file.path,
+    lines,
+    util.fence_code(code, util.get_markdown_language(selection.file.name))
+  )
 end
 
 ---@param diagnostics OpencodeDiagnostic[]
@@ -780,10 +777,13 @@ function M.capture_message(context_data, context_config, range)
     vim.list_extend(selections, context_data.selections or {})
   end
   for _, selection in ipairs(selections) do
-    captured.selections[#captured.selections + 1] = {
-      part = capture_selection(selection),
-      path = selection.file and vim.fn.resolve(vim.fn.fnamemodify(selection.file.path, ':p')),
-    }
+    -- Blank selections have no content.
+    if selection.content then
+      captured.selections[#captured.selections + 1] = {
+        text = format_selection(selection, selection.content),
+        path = vim.fn.resolve(vim.fn.fnamemodify(selection.file.path, ':p')),
+      }
+    end
   end
   local automatic_context = captured.automatic
   if base_context.is_context_enabled('buffer', context_config) then
@@ -844,22 +844,19 @@ function M.assemble_message(prompt, captured, previous_context, submission_conte
       covered_paths[file.normalized] = true
     end
   end
-  -- Comments are instructions, so they belong in the prompt: OpenCode reduces
-  -- attachments to their names when it compacts a session. Appending them keeps
-  -- the mention offsets into the prompt valid.
-  if #review_comments > 0 then
-    table.insert(review_comments, 1, review_comments_intro)
-    if prompt ~= '' then
-      table.insert(review_comments, 1, prompt)
-    end
-    request.text = table.concat(review_comments, '\n\n')
-  end
+  -- Selections and comments are part of the request, so they belong in the prompt:
+  -- OpenCode reduces attachments to their names when it compacts a session.
+  -- Appending them keeps the mention offsets into the prompt valid.
+  local sections = prompt ~= '' and { prompt } or {}
   for _, selection in ipairs(captured.selections) do
-    if selection.path then
-      covered_paths[selection.path] = true
-    end
-    request.context[#request.context + 1] = selection.part
+    covered_paths[selection.path] = true
+    sections[#sections + 1] = selection.text
   end
+  if #review_comments > 0 then
+    sections[#sections + 1] = review_comments_intro
+    vim.list_extend(sections, review_comments)
+  end
+  request.text = table.concat(sections, '\n\n')
   for _, file in ipairs(captured.files) do
     if file.part and (file.explicit or not covered_paths[file.normalized]) then
       local part = vim.tbl_extend('force', {}, file.part)

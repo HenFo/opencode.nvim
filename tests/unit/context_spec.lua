@@ -506,11 +506,9 @@ describe('format_message', function()
       })
       :wait()
 
-    local selection_json = context.decode_json_context(input.context[1].text, 'selection')
     assert.same({}, input.files)
-    assert.is_not_nil(selection_json)
-    assert.same({ kind = 'selection', file_name = 'foo.lua', range = '3, 4' }, input.context[1].source)
-    assert.same({ path = '/tmp/foo.lua', name = 'foo.lua', extension = 'lua' }, selection_json.file)
+    assert.same({}, input.context)
+    assert.equals('test prompt\n\n**`/tmp/foo.lua`** lines 3-4\n\n```lua\nprint("hello")\n```', input.text)
 
     BaseContext.get_current_buf = original_get_current_buf
     BaseContext.get_current_selection = original_get_current_selection
@@ -659,12 +657,65 @@ describe('format_message', function()
       :wait()
 
     assert.same({}, input.files)
-    assert.equals('selection', input.context[1].source.kind)
+    assert.is_truthy(input.text:find('lines 4-4\n\n```lua\nselected()\n```', 1, true))
 
     ChatContext.context = original_context
     BaseContext.get_current_buf = original_get_current_buf
     BaseContext.get_current_selection = original_get_current_selection
     ChatContext.get_diagnostics = original_get_diagnostics
+  end)
+
+  it('appends selections before review comments and keeps mention offsets', function()
+    local ChatContext = require('opencode.context.chat_context')
+    local file = { path = '/tmp/selected.lua', name = 'selected.lua', extension = 'lua' }
+    local captured = {
+      files = {
+        { path = '/tmp/a.lua', explicit = true, normalized = '/tmp/a.lua', part = { name = 'a.lua' } },
+      },
+      agents = {},
+      selections = {},
+      automatic = {},
+      review_comments = {
+        {
+          id = 7,
+          file = '/tmp/a.lua',
+          side = 'after',
+          start_line = 1,
+          end_line = 1,
+          code = 'reviewed()',
+          comment = 'Fix this',
+          context_before = {},
+          context_after = {},
+          anchor_side_line = 1,
+        },
+      },
+      comment_files = { ['/tmp/a.lua'] = { label = 'a.lua', normalized = '/tmp/a.lua', lines = { 'reviewed()' } } },
+      auto_review = true,
+    }
+    local BaseContext = require('opencode.context.base_context')
+    local stub = require('luassert.stub')
+    local original_context = ChatContext.context
+    ChatContext.context = { selections = { { file = file, content = 'selected()\n', lines = '4, 5' } } }
+    local current_buf = stub(BaseContext, 'get_current_buf').returns(1, 1)
+    local current_selection = stub(BaseContext, 'get_current_selection').returns(nil)
+    local selection_file = stub(BaseContext, 'get_current_file_for_selection').returns(file)
+    captured.selections = ChatContext.capture_message(ChatContext.context, {
+      current_file = { enabled = false },
+      selection = { enabled = true },
+      diagnostics = { enabled = false },
+    }).selections
+    current_buf:revert()
+    current_selection:revert()
+    selection_file:revert()
+    ChatContext.context = original_context
+
+    local input = ChatContext.assemble_message('see @a.lua', captured)
+
+    local selection = assert(input.text:find('selected()\n```', 1, true))
+    local comment = assert(input.text:find('**@review-comment-7**', 1, true))
+    assert.is_true(selection < comment)
+    assert.same({ start_byte = 4, end_byte = 10 }, input.files[1].mention)
+    assert.equals('@a.lua', input.text:sub(5, 10))
   end)
 
   it('keeps the automatic current file when selections target another file', function()
@@ -712,7 +763,7 @@ describe('format_message', function()
       :wait()
 
     assert.equals('file:///tmp/current.lua', input.files[1].server_uri)
-    assert.equals('selection', input.context[1].source.kind)
+    assert.is_truthy(input.text:find('lines 4-4\n\n```lua\nselected()\n```', 1, true))
 
     ChatContext.context = original_context
     BaseContext.get_current_buf = original_get_current_buf
