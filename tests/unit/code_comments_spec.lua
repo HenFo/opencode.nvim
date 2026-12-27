@@ -163,6 +163,24 @@ describe('code comments', function()
     wait_for_signs({})
   end)
 
+  it('edits the innermost comment at the cursor', function()
+    code_comments.add({ start = 1, stop = 5 })
+    editor.on_submit('Outer')
+    code_comments.add({ start = 3, stop = 3 })
+    assert.is_nil(editor.text)
+    editor.on_submit('Inner')
+
+    local function text_at(line)
+      vim.api.nvim_win_set_cursor(0, { line, 0 })
+      code_comments.add()
+      return editor.text
+    end
+    assert.equals('Inner', text_at(3))
+    assert.equals('Outer', text_at(2))
+    code_comments.add({ start = 1, stop = 5 })
+    assert.equals('Outer', editor.text)
+  end)
+
   it('keeps comments apart when edits move another line to the same number', function()
     comment_on(3, 'About three')
     wait_for_signs({ 3 })
