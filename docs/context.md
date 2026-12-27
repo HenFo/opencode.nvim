@@ -26,11 +26,13 @@ all automatic context.
 ## Add a selection
 
 Select code in visual mode and press `<leader>oy`. The selection is added to
-the context and the input opens.
+the context and the input opens. When you send the prompt, the code is added
+below your text with its file path and line numbers. It is part of the prompt,
+so OpenCode can include it in the summary when it compacts the session.
 
-`<leader>oY` pastes the selection into the prompt itself, as a code block under
-its file path, and leaves you in normal mode. Use it when you want to refer to
-the code in the middle of your sentence.
+`<leader>oY` pastes the selection into the input right away, as a code block
+under its file path, and leaves you in normal mode. Use it when you want to
+refer to the code in the middle of your sentence.
 
 To add several selections without jumping to the input each time:
 
