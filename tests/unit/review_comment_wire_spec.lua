@@ -9,6 +9,7 @@ describe('review comment wire context', function()
       comments = {
         { comment = 'First', side = 'after', lines = '2-2', code = 'alpha' },
         { comment = 'Second', side = 'before', lines = '4-5', code = 'beta' },
+        { comment = 'Third', lines = '7-7', code = 'gamma' },
       },
     })
     local part, err = decode('review-comment', payload, 'grouped', true, false)
@@ -18,6 +19,7 @@ describe('review comment wire context', function()
     local rendered = table.concat(output:get_lines(), '\n')
     assert.is_true(rendered:find('Lines 2-2 (after):\nFirst\n`````lua\nalpha', 1, true) ~= nil)
     assert.is_true(rendered:find('Lines 4-5 (before):\nSecond\n`````lua\nbeta', 1, true) ~= nil)
+    assert.is_true(rendered:find('Lines 7-7:\nThird\n`````lua\ngamma', 1, true) ~= nil)
   end)
 
   it('decodes compact sent comments and renders feedback above code', function()

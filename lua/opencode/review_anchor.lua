@@ -111,7 +111,8 @@ end
 ---@param file string
 ---@return string[]?
 function M.read_lines(file)
-  local path = util.apply_path_map(file)
+  -- Comments on code in a buffer already hold a local path.
+  local path = vim.fn.filereadable(file) == 1 and file or util.apply_path_map(file)
   local buf = vim.fn.bufnr(path)
   if buf ~= -1 and vim.api.nvim_buf_is_loaded(buf) then
     return vim.api.nvim_buf_get_lines(buf, 0, -1, false)

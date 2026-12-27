@@ -890,7 +890,10 @@ function M.close(opts)
     vim.cmd('tabclose')
   end
   view = nil
-  if opts and opts.focus_input and #context.get_review_comments() > 0 then
+  local has_diff_comments = vim.iter(context.get_review_comments()):any(function(comment)
+    return comment.session_id ~= nil
+  end)
+  if opts and opts.focus_input and has_diff_comments then
     vim.schedule(function()
       require('opencode.ui.ui').focus_input({ restore_position = false, start_insert = true })
     end)

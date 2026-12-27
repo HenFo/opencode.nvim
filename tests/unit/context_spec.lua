@@ -209,11 +209,41 @@ describe('review comment context', function()
     assert.equals(2, #payload.comments)
     assert.same({ 'Comment 1', 'Comment 2' }, { payload.comments[1].comment, payload.comments[2].comment })
     assert.is_nil(captured.context[1].source.range)
-    local _, occurrences = captured.context[1].text:gsub('Session diff snapshot', '')
+    local _, occurrences = captured.context[1].text:gsub('Locate code by content', '')
     assert.equals(1, occurrences)
     local json_text = captured.context[1].text:gsub('\\/', '/')
     local _, path_occurrences = json_text:gsub(vim.pesc(path), '')
     assert.equals(1, path_occurrences)
+  end)
+
+  it('names a side only for comments on a session diff', function()
+    state.session.set_active({ id = 'session' })
+    for index, session_id in ipairs({ 'session', false }) do
+      context.add_review_comment({
+        id = 0,
+        file = '/nonexistent/review.lua',
+        side = 'after',
+        start_line = index,
+        end_line = index,
+        code = 'line ' .. index,
+        comment = 'Comment ' .. index,
+        session_id = session_id or nil,
+        context_before = {},
+        context_after = {},
+        anchor_side_line = index,
+      })
+    end
+    local base = require('opencode.context.base_context')
+    local original = base.get_current_buf
+    base.get_current_buf = function()
+      return nil, nil
+    end
+    local captured = context.format_message('Review'):wait()
+    base.get_current_buf = original
+    local payload = vim.json.decode(captured.context[1].text)
+    assert.equals('after', payload.comments[1].side)
+    assert.equals('Comment 2', payload.comments[2].comment)
+    assert.is_nil(payload.comments[2].side)
   end)
 
   it('skips automatic current file only when a review comment on that file is sent', function()

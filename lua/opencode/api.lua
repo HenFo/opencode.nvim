@@ -114,6 +114,7 @@ local action_groups = {
     review = workflow.review,
     add_visual_selection = workflow.add_visual_selection,
     add_visual_selection_inline = workflow.add_visual_selection_inline,
+    add_comment = workflow.add_comment,
   },
 
   debug = {

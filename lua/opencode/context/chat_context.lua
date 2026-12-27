@@ -28,8 +28,10 @@ function M.add_review_comment(comment)
   comment.id = next_review_id
   local comments = M.context.review_comments or {}
   for _, existing in ipairs(comments) do
+    -- Line numbers only identify code in an immutable snapshot, not in a buffer.
     if
-      existing.file == comment.file
+      comment.session_id
+      and existing.file == comment.file
       and existing.side == comment.side
       and existing.start_line == comment.start_line
       and existing.end_line == comment.end_line
@@ -75,7 +77,7 @@ function M.has_review_comment_for_file(path)
   local current_path = vim.fn.resolve(vim.fn.fnamemodify(path, ':p'))
   for _, comment in ipairs(M.get_review_comments()) do
     if
-      (not current_session_id or comment.session_id == current_session_id)
+      (not current_session_id or not comment.session_id or comment.session_id == current_session_id)
       and vim.fn.resolve(vim.fn.fnamemodify(comment.file, ':p')) == current_path
     then
       return true
@@ -149,7 +151,7 @@ local function capture_review_comment(comment, resolution)
   return {
     reference = M.review_comment_reference(comment.id),
     comment = comment.comment,
-    side = comment.side,
+    side = comment.session_id and comment.side or nil,
     lines = comment.start_line .. '-' .. comment.end_line,
     code = comment.code,
     current = current,
@@ -308,7 +310,10 @@ end
 
 function M.clear_selections()
   M.context.selections = {}
-  M.context.review_comments = {}
+  -- Comments on code in a buffer outlive the session, so they can start a new one.
+  M.context.review_comments = vim.tbl_filter(function(comment)
+    return not comment.session_id
+  end, M.get_review_comments())
   state.context.set_context_updated_at(vim.uv.now())
 end
 
@@ -804,7 +809,10 @@ function M.assemble_message(prompt, captured, previous_context, submission_conte
   local diffs_by_range = {}
   for _, comment in ipairs(captured.review_comments) do
     local reference = M.review_comment_reference(comment.id)
-    local is_current_session = submission_context ~= nil or not session_id or comment.session_id == session_id
+    local is_current_session = submission_context ~= nil
+      or not session_id
+      or not comment.session_id
+      or comment.session_id == session_id
     if is_current_session and (captured.auto_review or prompt_has_reference(prompt, reference)) then
       local hint
       local end_message = comment.to or comment.from
@@ -832,7 +840,7 @@ function M.assemble_message(prompt, captured, previous_context, submission_conte
           context_type = 'review-comment',
           file = rel_path,
           comments = {},
-          note = 'Session diff snapshot: locate code by content, not line number. '
+          note = 'Locate code by content, not line number. A side refers to a session diff. '
             .. 'Prompt references map to the matching comment reference. Check changed code before acting.',
         }
         by_file[rel_path] = group

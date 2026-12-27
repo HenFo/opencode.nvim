@@ -138,6 +138,7 @@ require('opencode').setup({
       ['<leader>oV'] =  { 'configure_variant',                                 desc = 'Configure model variant' },
       ['<leader>oy'] =  { 'add_visual_selection',         mode = { 'v' },      desc = 'Add visual selection to context' },
       ['<leader>oY'] =  { 'add_visual_selection_inline',  mode = { 'v' },      desc = 'Insert visual selection inline into input' },
+      ['<leader>oC'] =  { 'add_comment',                  mode = { 'n', 'x' }, desc = 'Comment on code for the next prompt' },
       ['<leader>oz'] =  { 'toggle_zoom',                                       desc = 'Toggle zoom' },
       ['<leader>ov'] =  { 'paste_image',                                       desc = 'Paste image from clipboard' },
       ['<leader>od'] =  { 'diff_open',                                         desc = 'Open diff view' },

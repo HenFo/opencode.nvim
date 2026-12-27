@@ -56,12 +56,15 @@ function M.tree(view, file_icon)
   ---@type table<string, OpencodeContextReviewComment[]>
   local comments_by_file = {}
   for _, comment in ipairs(context.get_review_comments()) do
-    local comments = comments_by_file[comment.file]
-    if not comments then
-      comments = {}
-      comments_by_file[comment.file] = comments
+    -- Comments without a session belong to the code buffer, not to this diff.
+    if comment.session_id then
+      local comments = comments_by_file[comment.file]
+      if not comments then
+        comments = {}
+        comments_by_file[comment.file] = comments
+      end
+      comments[#comments + 1] = comment
     end
-    comments[#comments + 1] = comment
   end
   ---@type {row: integer, start: integer, finish: integer, group: string}[]
   local marks = {}
@@ -157,6 +160,13 @@ function M.tree(view, file_icon)
   end
 end
 
+---@param comment OpencodeContextReviewComment
+---@return string
+function M.comment_label(comment)
+  local parts = vim.split(comment.comment, '\n', { plain = true })
+  return vim.fn.strcharpart(parts[1], 0, 72) .. (#parts > 1 and (' (+%d lines)'):format(#parts - 1) or '')
+end
+
 ---@param view OpencodeSessionDiffView
 function M.comments(view)
   local file = assert(view.files[view.index])
@@ -220,8 +230,6 @@ function M.comments(view)
         end
         local last = rows[#rows]
         if last and last <= count then
-          local parts = vim.split(comment.comment, '\n', { plain = true })
-          local label = parts[1]:sub(1, 72) .. (#parts > 1 and (' (+%d lines)'):format(#parts - 1) or '')
           local resolution = comment.resolution
           local status = resolution and resolution.status
           local badge = not same_range and ' from another turn'
@@ -233,7 +241,7 @@ function M.comments(view)
           vim.api.nvim_buf_set_extmark(buf, comments_ns, last - 1, 0, {
             virt_lines = {
               {
-                { '  ' .. label, same_range and 'OpencodeReviewComment' or 'Comment' },
+                { '  ' .. M.comment_label(comment), same_range and 'OpencodeReviewComment' or 'Comment' },
                 { badge, same_range and 'OpencodeReviewCommentStale' or 'Comment' },
               },
             },

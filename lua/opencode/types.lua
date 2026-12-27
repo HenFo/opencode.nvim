@@ -644,7 +644,7 @@
 ---@field end_line integer
 ---@field code string
 ---@field comment string
----@field session_id string
+---@field session_id? string Set for comments on a session diff; comments on code in a buffer go to whichever session is prompted next
 ---@field from? string
 ---@field to? string
 ---@field context_before string[]
