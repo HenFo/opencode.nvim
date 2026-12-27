@@ -160,7 +160,7 @@ function M.capture_submission(opts)
   send_opts.context = vim.tbl_deep_extend('force', {}, state.current_context_config or {}, send_opts.context or {})
   local submission_context = context.ChatContext.submission_snapshot(send_opts.context)
   submission_context.review_comments = vim.tbl_filter(function(comment)
-    return target.session and comment.session_id == target.session.id
+    return not comment.session_id or (target.session and comment.session_id == target.session.id)
   end, submission_context.review_comments or {})
   return {
     target = target,

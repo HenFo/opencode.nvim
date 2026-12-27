@@ -20,7 +20,7 @@ local cleared_selections = {}
 local cleared_selections_context = nil
 local set_file_sent_timestamps
 local next_review_id = 0
-local review_comments_intro = 'Review comments on a session diff snapshot. '
+local review_comments_intro = 'Review comments. "(before)" and "(after)" are the sides of a session diff. '
   .. 'Locate the code by content, not by line number, and check code that changed since before acting.'
 
 ---@param comment OpencodeContextReviewComment
@@ -30,8 +30,10 @@ function M.add_review_comment(comment)
   comment.id = next_review_id
   local comments = M.context.review_comments or {}
   for _, existing in ipairs(comments) do
+    -- Line numbers only identify code in an immutable snapshot, not in a buffer.
     if
-      existing.file == comment.file
+      comment.session_id
+      and existing.file == comment.file
       and existing.side == comment.side
       and existing.start_line == comment.start_line
       and existing.end_line == comment.end_line
@@ -77,7 +79,7 @@ function M.has_review_comment_for_file(path)
   local current_path = vim.fn.resolve(vim.fn.fnamemodify(path, ':p'))
   for _, comment in ipairs(M.get_review_comments()) do
     if
-      (not current_session_id or comment.session_id == current_session_id)
+      (not current_session_id or not comment.session_id or comment.session_id == current_session_id)
       and vim.fn.resolve(vim.fn.fnamemodify(comment.file, ':p')) == current_path
     then
       return true
@@ -145,12 +147,12 @@ end
 local function format_review_comment(comment, resolution, file_label)
   local language = util.get_markdown_language(comment.file)
   local sections = {
-    ('**%s** `%s` lines %d-%d (%s)'):format(
+    ('**%s** `%s` lines %d-%d%s'):format(
       M.review_comment_reference(comment.id),
       file_label,
       comment.start_line,
       comment.end_line,
-      comment.side
+      comment.session_id and (' (%s)'):format(comment.side) or ''
     ),
     comment.comment,
     util.fence_code(comment.code, language),
@@ -320,7 +322,10 @@ end
 
 function M.clear_selections()
   M.context.selections = {}
-  M.context.review_comments = {}
+  -- Comments on code in a buffer outlive the session, so they can start a new one.
+  M.context.review_comments = vim.tbl_filter(function(comment)
+    return not comment.session_id
+  end, M.get_review_comments())
   state.context.set_context_updated_at(vim.uv.now())
 end
 
@@ -817,7 +822,10 @@ function M.assemble_message(prompt, captured, previous_context, submission_conte
   local diffs_by_range = {}
   for _, comment in ipairs(captured.review_comments) do
     local reference = M.review_comment_reference(comment.id)
-    local is_current_session = submission_context ~= nil or not session_id or comment.session_id == session_id
+    local is_current_session = submission_context ~= nil
+      or not session_id
+      or not comment.session_id
+      or comment.session_id == session_id
     if is_current_session and (captured.auto_review or prompt_has_reference(prompt, reference)) then
       local hint
       local end_message = comment.to or comment.from

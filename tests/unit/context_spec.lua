@@ -91,7 +91,7 @@ describe('review comment context', function()
     assert.equals(
       table.concat({
         'Please review',
-        'Review comments on a session diff snapshot. '
+        'Review comments. "(before)" and "(after)" are the sides of a session diff. '
           .. 'Locate the code by content, not by line number, and check code that changed since before acting.',
         ('**%s** `/nonexistent/review.lua` lines 3-3 (before)'):format(context.review_comment_reference(comment.id)),
         'Restore this',
@@ -252,8 +252,36 @@ describe('review comment context', function()
     local first = assert(captured.text:find('Comment 1\n\n```lua\nline 1\n```', 1, true))
     local second = assert(captured.text:find('Comment 2\n\n```lua\nline 2\n```', 1, true))
     assert.is_true(first < second)
-    local _, occurrences = captured.text:gsub('session diff snapshot', '')
+    local _, occurrences = captured.text:gsub('Locate the code by content', '')
     assert.equals(1, occurrences)
+  end)
+
+  it('names a side only for comments on a session diff', function()
+    state.session.set_active({ id = 'session' })
+    for index, session_id in ipairs({ 'session', false }) do
+      context.add_review_comment({
+        id = 0,
+        file = '/nonexistent/review.lua',
+        side = 'after',
+        start_line = index,
+        end_line = index,
+        code = 'line ' .. index,
+        comment = 'Comment ' .. index,
+        session_id = session_id or nil,
+        context_before = {},
+        context_after = {},
+        anchor_side_line = index,
+      })
+    end
+    local base = require('opencode.context.base_context')
+    local original = base.get_current_buf
+    base.get_current_buf = function()
+      return nil, nil
+    end
+    local captured = context.format_message('Review'):wait()
+    base.get_current_buf = original
+    assert.is_truthy(captured.text:find('lines 1-1 (after)\n\nComment 1', 1, true))
+    assert.is_truthy(captured.text:find('lines 2-2\n\nComment 2', 1, true))
   end)
 
   it('skips automatic current file only when a review comment on that file is sent', function()

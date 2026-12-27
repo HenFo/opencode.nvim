@@ -181,7 +181,7 @@ function M.decode_editor_context(context_type, text, part_id, synthetic, ignored
           or type(comment.comment) ~= 'string'
           or type(comment.code) ~= 'string'
           or type(comment.lines) ~= 'string'
-          or (comment.side ~= 'before' and comment.side ~= 'after')
+          or (comment.side ~= nil and comment.side ~= 'before' and comment.side ~= 'after')
         then
           return nil, 'invalid review-comment editor context'
         end

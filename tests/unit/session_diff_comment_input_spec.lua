@@ -123,4 +123,34 @@ describe('session diff comment input', function()
     vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<C-s>', true, false, true), 'xt', false)
     assert.equals('Type in insert mode', submitted)
   end)
+
+  it('returns to the code in normal mode at the same cursor position', function()
+    local channel = vim.fn.jobstart({ vim.v.progpath, '--embed', '-u', 'NONE', '-i', 'NONE' }, { rpc = true })
+    local function exec(code, ...)
+      return vim.rpcrequest(channel, 'nvim_exec_lua', code, { ... })
+    end
+    vim.rpcrequest(channel, 'nvim_ui_attach', 80, 20, { rgb = true })
+    exec(
+      [[
+        vim.opt.rtp:append(...)
+        require('opencode.config').setup({})
+        vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'local value = 1' })
+        vim.api.nvim_win_set_cursor(0, { 1, 6 })
+        require('opencode.ui.session_diff.comment_input').open({
+          title = 'file.lua:1-1',
+          on_submit = function(text) submitted = text end,
+        })
+      ]],
+      vim.fn.getcwd()
+    )
+    vim.rpcrequest(channel, 'nvim_input', 'Rename<C-s>')
+    local expected = { 'Rename', 'n', { 1, 6 } }
+    local result
+    vim.wait(2000, function()
+      result = exec('return { submitted, vim.fn.mode(), vim.api.nvim_win_get_cursor(0) }')
+      return vim.deep_equal(expected, result)
+    end)
+    vim.fn.jobstop(channel)
+    assert.same(expected, result)
+  end)
 end)

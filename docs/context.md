@@ -14,7 +14,7 @@ what will be sent. Type `#` in insert mode to toggle or remove items.
 | Visual selection | On | Added with `<leader>oy`, with file and line numbers |
 | Mentioned files | On | Files added with `@` or `~` |
 | Diagnostics | Warnings and errors | Only those at the cursor or selection |
-| Review comments | On | Comments saved in a [session diff](review.md) |
+| Review comments | On | Comments saved in a [session diff](review.md) or [on your code](review.md#comment-outside-the-diff) |
 | Cursor data | Off | Cursor line and 5 lines either side |
 | Entire buffer | Off | Contents of the current buffer |
 | Git diff | Off | Staged changes (`git diff --cached`) |

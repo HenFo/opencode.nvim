@@ -28,6 +28,7 @@ end
 ---@param opts {title: string, text?: string, on_submit: fun(text: string), on_cancel?: fun()}
 function M.open(opts)
   local origin = vim.api.nvim_get_current_win()
+  local origin_cursor = vim.api.nvim_win_get_cursor(origin)
   local buf = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_name(buf, 'opencode-review://' .. buf)
   vim.b[buf].completion = false
@@ -52,6 +53,15 @@ function M.open(opts)
     end
     if vim.api.nvim_win_is_valid(origin) then
       vim.api.nvim_set_current_win(origin)
+    end
+    if vim.fn.mode():match('^i') then
+      -- Insert mode would carry over into the code, and leaving it moves the cursor left.
+      vim.cmd.stopinsert()
+      vim.schedule(function()
+        if vim.api.nvim_win_is_valid(origin) then
+          vim.api.nvim_win_set_cursor(origin, origin_cursor)
+        end
+      end)
     end
     vim.defer_fn(function()
       if vim.api.nvim_buf_is_valid(buf) then
