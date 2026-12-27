@@ -394,4 +394,69 @@ describe('opencode.commands.handlers.workflow', function()
       get_key:revert()
     end)
   end)
+
+  describe('add_visual_selection_inline', function()
+    local context = require('opencode.context')
+    local config = require('opencode.config')
+    local input_window = require('opencode.ui.input_window')
+    local state = require('opencode.state')
+    local window_handler = require('opencode.commands.handlers.window')
+    local Promise = require('opencode.promise')
+    local saved_context, original_buf, original_code_buf, original_opening, original_enabled
+    local buf, open_input, append, expected
+
+    before_each(function()
+      saved_context = context.snapshot()
+      original_buf = vim.api.nvim_get_current_buf()
+      original_code_buf = state.current_code_buf
+      original_opening = state.is_opening
+      original_enabled = config.context.selection.enabled
+      context.clear_selections()
+      local path = vim.fn.getcwd() .. '/README.md'
+      buf = vim.fn.bufadd(path)
+      vim.fn.bufload(buf)
+      vim.api.nvim_set_current_buf(buf)
+      state.ui.set_current_code_buf(buf)
+      expected = ('**`%s`**\n\n```%s\n%s\n```'):format(
+        path,
+        vim.bo[buf].filetype,
+        vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1]
+      )
+      append = stub(input_window, '_append_to_input')
+      -- Opening the panel loads the editor context before it takes focus.
+      open_input = stub(window_handler.actions, 'open_input').invokes(function()
+        state.ui.set_opening(true)
+        context.load()
+        return Promise.new():resolve('ok')
+      end)
+      vim.cmd('normal! ggV')
+    end)
+
+    after_each(function()
+      vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<Esc>', true, false, true), 'nx', false)
+      open_input:revert()
+      append:revert()
+      config.context.selection.enabled = original_enabled
+      state.ui.set_opening(original_opening)
+      state.ui.set_current_code_buf(original_code_buf)
+      vim.api.nvim_set_current_buf(original_buf)
+      vim.api.nvim_buf_delete(buf, { force = true })
+      context.restore(saved_context)
+    end)
+
+    it('does not also attach the selection as context', function()
+      workflow.actions.add_visual_selection_inline():wait()
+
+      assert.stub(append).was_called_with(expected)
+      assert.same({}, context.get_context().selections)
+    end)
+
+    it('works while selection context is disabled', function()
+      config.context.selection.enabled = false
+
+      workflow.actions.add_visual_selection_inline():wait()
+
+      assert.stub(append).was_called_with(expected)
+    end)
+  end)
 end)

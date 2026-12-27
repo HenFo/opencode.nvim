@@ -574,6 +574,12 @@ M.actions.add_visual_selection_inline = Promise.async(
       return
     end
 
+    -- Opening the panel attaches an active visual selection as context, which
+    -- would send the same code twice.
+    if nvim.nvim_get_mode().mode:match('^[vV\22]') then
+      nvim.nvim_feedkeys(nvim.nvim_replace_termcodes('<Esc>', true, false, true), 'nx', false)
+    end
+
     window_handler.actions.open_input():await()
     input_window._append_to_input(text)
     vim.schedule(function()

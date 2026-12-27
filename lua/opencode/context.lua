@@ -226,7 +226,8 @@ end
 function M.build_inline_selection_text(range)
   local buf = vim.api.nvim_get_current_buf()
 
-  local current_selection = BaseContext.get_current_selection(nil, range, true)
+  -- The text goes into the prompt, so the selection context setting does not apply.
+  local current_selection = BaseContext.get_current_selection({ selection = { enabled = true } }, range, true)
   if not current_selection then
     vim.notify('No visual selection found', vim.log.levels.WARN)
     return nil
