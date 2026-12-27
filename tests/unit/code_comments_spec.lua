@@ -10,16 +10,28 @@ describe('code comments', function()
   local saved_context, saved_session, saved_windows, saved_input, saved_cursor
   local path, buf, open_input, editor
 
-  ---@param namespace string
-  local function marks(namespace)
-    local ns = vim.api.nvim_get_namespaces()[namespace]
-    return vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })
+  ---@param kind 'sign_text'|'virt_lines'
+  local function marks(kind)
+    local ns = vim.api.nvim_get_namespaces().OpencodeCodeComments
+    return vim.tbl_filter(function(mark)
+      return mark[4][kind] ~= nil
+    end, vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true }))
+  end
+
+  ---@param kind 'sign_text'|'virt_lines'
+  local function lines_with(kind)
+    return vim.tbl_map(function(mark)
+      return mark[2] + 1
+    end, marks(kind))
   end
 
   local function signs()
-    return vim.tbl_map(function(mark)
-      return { mark[2] + 1, mark[4].end_row + 1 }
-    end, marks('OpencodeCodeComments'))
+    return lines_with('sign_text')
+  end
+
+  local function edit(command)
+    vim.cmd('normal! ' .. command)
+    vim.api.nvim_exec_autocmds('TextChanged', { buffer = buf })
   end
 
   local function wait_for_signs(expected)
@@ -76,11 +88,8 @@ describe('code comments', function()
     assert.same({ 'four', 'five' }, comment.context_after)
     assert.same({ context.review_comment_reference(comment.id) .. ' ' }, state.input_content)
     assert.is_nil(state.windows)
-    wait_for_signs({ { 3, 3 } })
-    assert.same(
-      { { { '  Rename this', 'OpencodeReviewComment' } } },
-      marks('OpencodeCodeCommentLabels')[1][4].virt_lines
-    )
+    wait_for_signs({ 3 })
+    assert.same({ { { '  Rename this', 'OpencodeReviewComment' } } }, marks('virt_lines')[1][4].virt_lines)
   end)
 
   it('comments on a visual selection or an explicit range', function()
@@ -98,14 +107,48 @@ describe('code comments', function()
         return comment.code
       end, context.get_review_comments(path))
     )
-    wait_for_signs({ { 1, 2 }, { 3, 4 } })
+    wait_for_signs({ 1, 2, 3, 4 })
+    assert.same({ 2, 4 }, lines_with('virt_lines'))
+  end)
+
+  it('keeps a sign on exactly the commented lines while they are edited', function()
+    code_comments.add({ start = 2, stop = 4 })
+    editor.on_submit('Range')
+    wait_for_signs({ 2, 3, 4 })
+
+    edit('3Goinside')
+    assert.same({ 2, 3, 4, 5 }, signs())
+    edit('5Gobelow')
+    assert.same({ 2, 3, 4, 5 }, signs())
+    assert.same({ 5 }, lines_with('virt_lines'))
+    edit('5Gdd')
+    assert.same({ 2, 3, 4 }, signs())
+    edit('2GOabove')
+    assert.same({ 3, 4, 5 }, signs())
+    edit('5GJ')
+    assert.same({ 3, 4, 5 }, signs())
+    edit('3GdG')
+    assert.same({ 2 }, signs())
+    assert.same({ 2 }, lines_with('virt_lines'))
+    -- All edits above are one undo step.
+    edit('u')
+    assert.same({ 'one', 'two', 'three', 'four', 'five' }, vim.api.nvim_buf_get_lines(buf, 0, -1, false))
+    assert.same({ 2, 3, 4 }, signs())
+  end)
+
+  it('marks a comment on the last line of the file', function()
+    code_comments.add({ start = 4, stop = 5 })
+    editor.on_submit('End')
+    wait_for_signs({ 4, 5 })
+    edit('Goafter')
+    assert.same({ 4, 5 }, signs())
   end)
 
   it('follows edits and opens the comment at its new line', function()
     comment_on(3, 'First version')
-    wait_for_signs({ { 3, 3 } })
+    wait_for_signs({ 3 })
     vim.api.nvim_buf_set_lines(buf, 0, 0, false, { 'inserted' })
-    wait_for_signs({ { 4, 4 } })
+    wait_for_signs({ 4 })
 
     vim.api.nvim_win_set_cursor(0, { 4, 0 })
     code_comments.add()
@@ -122,7 +165,7 @@ describe('code comments', function()
 
   it('keeps comments apart when edits move another line to the same number', function()
     comment_on(3, 'About three')
-    wait_for_signs({ { 3, 3 } })
+    wait_for_signs({ 3 })
     vim.api.nvim_buf_set_lines(buf, 0, 0, false, { 'inserted' })
     comment_on(3, 'About two')
 
@@ -136,10 +179,10 @@ describe('code comments', function()
 
   it('finds the code again after the file is reloaded', function()
     comment_on(3, 'Rename this')
-    wait_for_signs({ { 3, 3 } })
+    wait_for_signs({ 3 })
     vim.fn.writefile({ 'zero', 'one', 'two', 'three', 'four', 'five' }, path)
     vim.cmd('silent edit!')
-    wait_for_signs({ { 4, 4 } })
+    wait_for_signs({ 4 })
   end)
 
   it('warns instead of opening the editor when the buffer has no file', function()
@@ -153,7 +196,7 @@ describe('code comments', function()
 
   it('sends comments from before the session existed and removes them afterwards', function()
     comment_on(3, 'Rename this')
-    wait_for_signs({ { 3, 3 } })
+    wait_for_signs({ 3 })
     assert.equals(1, #messaging.capture_submission().context.review_comments)
 
     state.session.set_active({ id = 'later' })
