@@ -8,10 +8,11 @@ local state = require('opencode.state')
 
 local M = {}
 
--- Marks use the comment ID as their extmark ID. The label needs its own mark
--- because virtual lines are drawn at the start of a range, not at its end.
-local range_ns = vim.api.nvim_create_namespace('OpencodeCodeComments')
-local label_ns = vim.api.nvim_create_namespace('OpencodeCodeCommentLabels')
+-- Invisible ranges that follow the code. They use the comment ID as extmark ID.
+local range_ns = vim.api.nvim_create_namespace('OpencodeCodeCommentRanges')
+-- Signs and labels, redrawn from the ranges. Every line has its own sign because
+-- custom status columns only show the sign of a range on its first line.
+local display_ns = vim.api.nvim_create_namespace('OpencodeCodeComments')
 local context_lines = 3
 
 ---@param buf integer
@@ -32,12 +33,18 @@ local function marked_lines(buf, id)
   if not row or not details then
     return nil
   end
-  return row + 1, assert(details.end_row) + 1
+  -- The range ends at the start of the next line, unless that line was joined to it.
+  local last = assert(details.end_row)
+  if assert(details.end_col) > 0 then
+    last = last + 1
+  end
+  return row + 1, last > row and last or row + 1
 end
 
 ---@param buf integer
 ---@param comment OpencodeContextReviewComment
 local function draw(buf, comment)
+  local line_count = vim.api.nvim_buf_line_count(buf)
   local first, last = marked_lines(buf, comment.id)
   if not first then
     local resolution = review_anchor.resolve(comment, vim.api.nvim_buf_get_lines(buf, 0, -1, false))
@@ -46,20 +53,20 @@ local function draw(buf, comment)
       return
     end
     -- Deleted code resolves to an empty range that ends before it starts.
-    first = math.min(start_line, vim.api.nvim_buf_line_count(buf))
+    first = math.min(start_line, line_count)
     last = end_line < first and first or end_line
+    vim.api.nvim_buf_set_extmark(buf, range_ns, first - 1, 0, { id = comment.id, end_row = last, end_col = 0 })
   end
   ---@cast last integer
-  local last_line = assert(vim.api.nvim_buf_get_lines(buf, last - 1, last, false)[1])
-  vim.api.nvim_buf_set_extmark(buf, range_ns, first - 1, 0, {
-    id = comment.id,
-    end_row = last - 1,
-    end_col = #last_line,
-    sign_text = icons.get('review_comment'),
-    sign_hl_group = 'OpencodeReviewCommentSign',
-  })
-  vim.api.nvim_buf_set_extmark(buf, label_ns, last - 1, 0, {
-    id = comment.id,
+  -- Deleting the end of the buffer leaves the range just past its last line.
+  first, last = math.min(first, line_count), math.min(last, line_count)
+  for row = first - 1, last - 1 do
+    vim.api.nvim_buf_set_extmark(buf, display_ns, row, 0, {
+      sign_text = icons.get('review_comment'),
+      sign_hl_group = 'OpencodeReviewCommentSign',
+    })
+  end
+  vim.api.nvim_buf_set_extmark(buf, display_ns, last - 1, 0, {
     virt_lines = { { { '  ' .. render.comment_label(comment), 'OpencodeReviewComment' } } },
   })
 end
@@ -74,9 +81,9 @@ local function render_buffer(buf)
   for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, range_ns, 0, -1, {})) do
     if not pending[mark[1]] then
       vim.api.nvim_buf_del_extmark(buf, range_ns, mark[1])
-      vim.api.nvim_buf_del_extmark(buf, label_ns, mark[1])
     end
   end
+  vim.api.nvim_buf_clear_namespace(buf, display_ns, 0, -1)
   for _, comment in ipairs(comments) do
     draw(buf, comment)
   end
@@ -172,12 +179,19 @@ end
 
 function M.setup()
   state.store.subscribe('context_updated_at', render_all)
-  -- Reloading a file replaces its text, so the old marks no longer point at the code.
+  local group = vim.api.nvim_create_augroup('OpencodeCodeComments', { clear = true })
+  -- Reloading a file replaces its text, so the old ranges no longer point at the code.
   vim.api.nvim_create_autocmd('BufReadPost', {
-    group = vim.api.nvim_create_augroup('OpencodeCodeComments', { clear = true }),
+    group = group,
     callback = function(args)
       vim.api.nvim_buf_clear_namespace(args.buf, range_ns, 0, -1)
-      vim.api.nvim_buf_clear_namespace(args.buf, label_ns, 0, -1)
+      render_buffer(args.buf)
+    end,
+  })
+  -- Edits inside a range add or remove lines that need a sign.
+  vim.api.nvim_create_autocmd({ 'TextChanged', 'InsertLeave' }, {
+    group = group,
+    callback = function(args)
       render_buffer(args.buf)
     end,
   })
