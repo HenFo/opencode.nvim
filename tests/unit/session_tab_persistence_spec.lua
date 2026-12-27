@@ -731,6 +731,24 @@ describe('session tab persistence', function()
       assert.stub(create).was_not_called()
     end)
 
+    it('keeps context attached before the first open when it restores tabs', function()
+      save_tabs()
+      restart()
+      local context = require('opencode.context')
+      local original = context.snapshot()
+      local selection = { file = { path = '/project/a.lua', name = 'a.lua' }, content = 'local a', lines = '1-1' }
+      context.restore({ selections = { selection }, mentioned_files = { '/project/b.lua' } })
+
+      runtime.open({ new_session = false }):wait()
+      local restored = context.snapshot()
+      context.restore(original)
+
+      assert.equals('second', state.active_session.id)
+      assert.same({ selection }, restored.selections)
+      assert.same({ '/project/b.lua' }, restored.mentioned_files)
+      assert.is_nil(tabs.list()[1].context_data)
+    end)
+
     for _, empty_snapshot in ipairs({ false, true }) do
       it(
         'opens a draft tab when ' .. (empty_snapshot and 'the snapshot is empty' or 'no saved sessions survive'),
