@@ -97,25 +97,28 @@ local function render_all()
   end
 end
 
----A cursor line edits the comment around it; a selection only edits a comment on exactly those lines.
+---A cursor line edits the innermost comment around it; a selection only edits a comment on exactly those lines.
 ---@param buf integer
 ---@param first integer
 ---@param last integer
 ---@param exact boolean
 ---@return OpencodeContextReviewComment?
 local function find_comment(buf, first, last, exact)
+  local innermost, innermost_size
   for _, comment in ipairs(buffer_comments(buf)) do
     local start_line, end_line = marked_lines(buf, comment.id)
-    if start_line then
+    if start_line and end_line then
       local matches = start_line <= first and last <= end_line
       if exact then
         matches = start_line == first and last == end_line
       end
-      if matches then
-        return comment
+      local size = end_line - start_line
+      if matches and (not innermost_size or size < innermost_size) then
+        innermost, innermost_size = comment, size
       end
     end
   end
+  return innermost
 end
 
 ---@param range? OpencodeSelectionRange
