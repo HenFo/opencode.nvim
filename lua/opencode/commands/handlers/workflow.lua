@@ -584,6 +584,12 @@ M.actions.add_visual_selection_inline = Promise.async(
   end
 )
 
+---@param _ string[]
+---@param range? OpencodeSelectionRange
+function M.actions.add_comment(_, range)
+  require('opencode.ui.code_comments').add(range)
+end
+
 M.command_defs = {
   quick_chat = {
     desc = 'Quick chat about the cursor line (±10 lines) or visual selection',
@@ -762,6 +768,10 @@ M.command_defs = {
   add_visual_selection_inline = {
     desc = 'Insert visual selection as inline code block in the input buffer',
     execute = M.actions.add_visual_selection_inline,
+  },
+  add_comment = {
+    desc = 'Comment on the current line or selection for the next prompt',
+    execute = M.actions.add_comment,
   },
 }
 

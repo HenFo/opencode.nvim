@@ -71,6 +71,37 @@ around each comment so the agent can find the right place.
 The [session review recipe](recipes/review-session-diff.md) has the same steps
 as a checklist.
 
+## Comment outside the diff
+
+You can also comment while you work in your own files. Press `<leader>oC` on a
+line or a visual selection, write the comment, and save it with the same keys
+as in the diff. The panel stays closed, so you can go on and leave more
+comments. This works on both OpenCode versions and before you start a session.
+
+Saved comments show as signs and move with the code as you edit. Press
+`<leader>oC` on a comment to edit it; save it empty to delete it. Where comments
+overlap, this opens the innermost one. To comment on part of a commented block,
+select the lines first.
+
+The comments and their `@review-comment-<id>` mentions wait in the prompt.
+Open the input, add a message if you want, and send it. They go to the session
+you send that prompt to, and stay attached if you start a new session first.
+Comments that you have not sent are gone when you quit Neovim.
+
+To comment with `<leader>oc`, which closes the diff view by default (`q` in the
+diff does the same):
+
+```lua
+require('opencode').setup({
+  keymap = {
+    editor = {
+      ['<leader>oc'] = { 'add_comment', mode = { 'n', 'x' }, desc = 'Comment on code' },
+      ['<leader>oC'] = false,
+    },
+  },
+})
+```
+
 ## Jump to the working file
 
 `gf` opens the real file in another tab and leaves the review open. From the

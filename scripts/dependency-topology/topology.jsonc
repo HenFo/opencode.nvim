@@ -123,6 +123,7 @@
         "opencode.ui.diff_tab",            // diff view
         "opencode.ui.session_diff",        // session diff review UI (opened by git_review)
         "opencode.ui.session_diff.*",
+        "opencode.ui.code_comments",       // comments on code in normal buffers
         "opencode.ui.dialog",              // dialog windows
         "opencode.ui.completion",          // completion engine
         "opencode.ui.keymap",              // mapping engine; command routing injected by entry

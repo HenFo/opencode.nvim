@@ -433,7 +433,8 @@ function M._format_review_comment_context(output, part)
   local lang = part.source.file_name and vim.fn.fnamemodify(part.source.file_name, ':e') or ''
   for _, comment in ipairs(comments) do
     if comment.lines then
-      output:add_line('Lines ' .. comment.lines .. ' (' .. (comment.side or part.source.side or 'after') .. '):')
+      local side = comment.side or part.source.side
+      output:add_line('Lines ' .. comment.lines .. (side and (' (' .. side .. ')') or '') .. ':')
     end
     output:add_lines(vim.split(comment.comment or '', '\n'))
     local code_lines = vim.split(comment.code or '', '\n')

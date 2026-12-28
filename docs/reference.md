@@ -130,6 +130,7 @@ for example `context=selection.enabled=false,diagnostics.warning=false`.
 | Submit input | `:Opencode submit_input_prompt` / `api.submit_input_prompt()` |
 | Add visual selection | `:Opencode add_visual_selection` / `api.add_visual_selection(opts, range)` |
 | Insert selection inline | `:Opencode add_visual_selection_inline` / `api.add_visual_selection_inline(opts, range)` |
+| Comment on code | `:Opencode add_comment` / `api.add_comment({}, range)` |
 | Paste clipboard image | `:Opencode paste_image` / `api.paste_image()` |
 | Quick chat | `:Opencode quick_chat [instructions]` / `api.quick_chat()` |
 | Toggle tool output | `:Opencode toggle_tool_output` / `api.toggle_tool_output()` |
@@ -138,7 +139,7 @@ for example `context=selection.enabled=false,diagnostics.warning=false`.
 | Clear selection context | `:Opencode clear_selections` |
 | Clear mentioned files | `:Opencode clear_files` |
 
-Visual-selection commands accept an Ex range. Lua callers can supply
+Visual-selection commands and `add_comment` accept an Ex range. Lua callers can supply
 `range = { start = first_line, stop = last_line }` as the second argument
 (1-based lines). `opts.open_input` defaults to `true`. Configured visual
 keymaps capture the range for you. See [Context](context.md#add-a-selection).
@@ -168,6 +169,7 @@ Every registered `:Opencode` command, including the aliases keymaps use.
 
 | Command | Purpose | Subcommands |
 | --- | --- | --- |
+| `:Opencode add_comment` | Comment on the current line or selection for the next prompt | — |
 | `:Opencode add_visual_selection` | Add current visual selection to context | — |
 | `:Opencode add_visual_selection_inline` | Insert visual selection as inline code block in the input buffer | — |
 | `:Opencode agent` | Manage agents (plan/build/select) | `plan`, `build`, `select` |
